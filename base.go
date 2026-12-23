@@ -31,3 +31,8 @@ type ILifeCycle interface {
 	Done()
 	Wait()
 }
+
+type iManaged interface {
+	setManaged()
+	start()
+}

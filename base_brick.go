@@ -22,7 +22,7 @@ func (b *BaseBrick) AddLifeCycle(lc ILifeCycle) {
 }
 
 func (b *BaseBrick) Linked(inQueue <-chan *Message) {
-	b.loop(inQueue)
+	go b.loop(inQueue)
 }
 
 func (b *BaseBrick) Output() <-chan *Message {
@@ -37,7 +37,9 @@ func (b *BaseBrick) loop(inQueue <-chan *Message) {
 	defer func() {
 		close(b.errQueue)
 		close(b.outQueue)
-		b.lc.Done()
+		if b.lc != nil {
+			b.lc.Done()
+		}
 	}()
 	for msg := range inQueue {
 		res, err := async.Safety(func() (interface{}, error) {
@@ -47,7 +49,9 @@ func (b *BaseBrick) loop(inQueue <-chan *Message) {
 			b.errQueue <- err
 			continue
 		}
-		b.outQueue <- res.(*Message)
+		if out, ok := res.(*Message); ok && out != nil {
+			b.outQueue <- out
+		}
 	}
 }
 

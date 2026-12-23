@@ -41,6 +41,7 @@ func (b *ReduceBrick) Errors() <-chan error {
 
 func (b *ReduceBrick) loop(inQueue <-chan *Message) {
 	timer := time.NewTimer(100 * time.Millisecond)
+	defer timer.Stop()
 	for {
 		select {
 		case <-timer.C:
@@ -58,8 +59,8 @@ func (b *ReduceBrick) loop(inQueue <-chan *Message) {
 					})
 					if err != nil {
 						b.errQueue <- err
-					} else {
-						b.outQueue <- res.(*Message)
+					} else if out, ok := res.(*Message); ok && out != nil {
+						b.outQueue <- out
 					}
 				}
 				for i, _ := range deleteKeys {
@@ -70,7 +71,6 @@ func (b *ReduceBrick) loop(inQueue <-chan *Message) {
 		case msg, ok := <-inQueue:
 			{
 				if false == ok {
-					timer.Stop()
 					goto End
 				}
 				if b.mapping == nil || b.reduce == nil {
@@ -83,10 +83,14 @@ func (b *ReduceBrick) loop(inQueue <-chan *Message) {
 				})
 				if err != nil {
 					b.errQueue <- err
+					continue
 				}
-				key := res.(string)
+				key, ok := res.(string)
+				if !ok {
+					continue
+				}
 
-				_, ok := b.msgDic[key]
+				_, ok = b.msgDic[key]
 				if false == ok {
 					b.msgDic[key] = []*Message{msg}
 				} else {
@@ -102,13 +106,15 @@ End:
 		})
 		if err != nil {
 			b.errQueue <- err
-		} else {
-			b.outQueue <- res.(*Message)
+		} else if out, ok := res.(*Message); ok && out != nil {
+			b.outQueue <- out
 		}
 	}
 	close(b.outQueue)
 	close(b.errQueue)
-	b.lc.Done()
+	if b.lc != nil {
+		b.lc.Done()
+	}
 }
 
 func NewReduceBrick(

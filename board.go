@@ -44,6 +44,9 @@ func (b *Board) Add(bricks ...IBrick) *Board {
 			// add life cycle
 			b.lc.Add(1)
 			brick.AddLifeCycle(b.lc)
+			if m, ok := brick.(iManaged); ok {
+				m.setManaged()
+			}
 
 			if _, ok := brick.(IError); ok {
 				go b.onError(brick.(IBrick).Name(), brick.(IError).Errors())
@@ -83,6 +86,11 @@ func (b *Board) RouteConnect(outName string, inName string, method func(*Message
 
 func (b *Board) Start() {
 	for _, brick := range b.bricks {
+		if m, ok := brick.(iManaged); ok {
+			m.start()
+		}
+	}
+	for _, brick := range b.bricks {
 		ob, ok := brick.(IEntry)
 		if ok {
 			go func() {
@@ -93,8 +101,13 @@ func (b *Board) Start() {
 }
 
 func (b *Board) Stop() {
-	for _, b := range b.bricks {
-		ob, ok := b.(IEntry)
+	for _, brick := range b.bricks {
+		if m, ok := brick.(iManaged); ok {
+			m.start()
+		}
+	}
+	for _, brick := range b.bricks {
+		ob, ok := brick.(IEntry)
 		if ok {
 			ob.Stop()
 		}

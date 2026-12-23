@@ -15,6 +15,10 @@ type LogicBrick struct {
 	kernal  func(*Message, chan<- *Message) error
 
 	// support merge
+	mu       sync.Mutex
+	managed  bool
+	started  bool
+	inQueues []<-chan *Message
 	inMux    sync.WaitGroup
 	inOnce   sync.Once
 	inQueue  chan *Message
@@ -36,17 +40,66 @@ func (b *LogicBrick) AddLifeCycle(lc ILifeCycle) {
 	b.lc = lc
 }
 
+func (b *LogicBrick) setManaged() {
+	b.mu.Lock()
+	b.managed = true
+	b.mu.Unlock()
+}
+
+func (b *LogicBrick) start() {
+	b.mu.Lock()
+	if b.started {
+		b.mu.Unlock()
+		return
+	}
+	b.started = true
+	queues := b.inQueues
+	b.inQueues = nil
+	b.inMux.Add(len(queues))
+	b.mu.Unlock()
+
+	for _, queue := range queues {
+		queue := queue
+		go func() {
+			defer b.inMux.Done()
+			for msg := range queue {
+				b.inQueue <- msg
+			}
+		}()
+	}
+	b.inOnce.Do(func() {
+		go b.loop()
+		go b.pump()
+		go func() {
+			b.inMux.Wait()
+			close(b.inQueue)
+		}()
+	})
+}
+
 func (b *LogicBrick) Linked(queue <-chan *Message) {
+	b.mu.Lock()
+	if b.managed && !b.started {
+		b.inQueues = append(b.inQueues, queue)
+		b.mu.Unlock()
+		return
+	}
 	b.inMux.Add(1)
+	b.mu.Unlock()
+
 	go func() {
 		defer b.inMux.Done()
 		for msg := range queue {
 			b.inQueue <- msg
 		}
 	}()
-	go b.inOnce.Do(func() {
-		b.inMux.Wait()
-		close(b.inQueue)
+	b.inOnce.Do(func() {
+		go b.loop()
+		go b.pump()
+		go func() {
+			b.inMux.Wait()
+			close(b.inQueue)
+		}()
 	})
 }
 
@@ -120,7 +173,9 @@ func (b *LogicBrick) pump() {
 	}
 	close(b.outQueue)
 	close(b.errQueue)
-	b.lc.Done()
+	if b.lc != nil {
+		b.lc.Done()
+	}
 }
 
 func NewLogicBrick(
@@ -143,7 +198,5 @@ func NewLogicBrick(
 		resQueue:      make(chan *Message, chanSize),
 		outQueues:     make([]*routeItem, 0),
 	}
-	go l.loop()
-	go l.pump()
 	return l
 }

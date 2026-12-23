@@ -1,5 +1,9 @@
 package flow
 
+import (
+	"github.com/RyouZhang/async-go"
+)
+
 type SplitBrick struct {
 	name string
 	lc   ILifeCycle
@@ -34,24 +38,31 @@ func (b *SplitBrick) Output() <-chan *Message {
 
 func (b *SplitBrick) loop(inQueue <-chan *Message) {
 	defer func() {
-		b.lc.Done()
+		for _, output := range b.outQueues {
+			close(output)
+		}
+		close(b.errQueue)
+		if b.lc != nil {
+			b.lc.Done()
+		}
 	}()
 	for msg := range inQueue {
 		for _, output := range b.outQueues {
 			if b.deepCopy != nil {
-				temp, err := b.deepCopy(msg)
+				res, err := async.Safety(func() (interface{}, error) {
+					return b.deepCopy(msg)
+				})
 				if err != nil {
 					b.errQueue <- err
 					break
 				}
-				output <- temp
+				if temp, ok := res.(*Message); ok && temp != nil {
+					output <- temp
+				}
 			} else {
 				output <- msg
 			}
 		}
-	}
-	for _, output := range b.outQueues {
-		close(output)
 	}
 }
 
