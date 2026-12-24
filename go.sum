@@ -1,2 +1,2 @@
-github.com/RyouZhang/async-go v0.2.25 h1:bEsKw51cMl5Drz60VoBHHLxFRuuhMcYUIDmUicoWsDU=
-github.com/RyouZhang/async-go v0.2.25/go.mod h1:8scLiluIdoO4Z7mVDYYUX054uT2DfZIUOVBQDbEiv/A=
+github.com/RyouZhang/async-go/v2 v2.0.0 h1:e4GXVtfA3bCg1g9aL8QF+h1APnrSbAUIpzGjZAbSrxQ=
+github.com/RyouZhang/async-go/v2 v2.0.0/go.mod h1:1PSXL7H9aZpIf9xqR74tpjWtyMY+6rWIcYcSHRnBU0A=

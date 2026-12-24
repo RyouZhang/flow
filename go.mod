@@ -1,5 +1,5 @@
-module github.com/RyouZhang/flow
+module github.com/RyouZhang/flow/v2
 
-go 1.20
+go 1.22
 
-require github.com/RyouZhang/async-go v0.2.25
+require github.com/RyouZhang/async-go/v2 v2.0.0
